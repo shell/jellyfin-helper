@@ -109,12 +109,12 @@ cp "$RUNTIME/publish/logo.png" "$PLUGIN_STAGE/" 2>/dev/null || true
 # Invoked via `bash` so it works regardless of the file's execute bit.
 bash "$SCRIPT_DIR/write-meta.sh" "$PLUGIN_STAGE" "$PLUGIN_VERSION"
 
-# --- 3b. stage the official Trakt plugin -------------------------------------
-# The Helper's "source Trakt through the official plugin" mode reads that
-# plugin's configuration file, so the Trakt layout spec needs it. Latest release,
+# --- 3b. stage the official Trakt and SIMKL plugins --------------------------
+# The Helper reads each user's Trakt and SIMKL login from those plugins'
+# configuration files, so the Trakt and SIMKL specs need them. Latest releases,
 # no pinning: this run is the tripwire if an upstream update breaks the
 # integration. The Discovery tab itself is built in and needs no external plugin.
-log "Staging official Trakt plugin (latest)"
+log "Staging official Trakt and SIMKL plugins (latest)"
 set +e
 bash "$SCRIPT_DIR/stage-external-plugins.sh" "$RUNTIME/config/plugins"
 stage_rc=$?
@@ -122,7 +122,7 @@ set -e
 if [[ "$stage_rc" -eq 0 ]]; then
   export JFH_E2E_EXTERNAL_PLUGINS=1
 else
-  echo "[run] Official Trakt plugin staging FAILED (exit $stage_rc) - aborting." >&2
+  echo "[run] Official Trakt/SIMKL plugin staging FAILED (exit $stage_rc) - aborting." >&2
   exit "$stage_rc"
 fi
 

@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { authHeader, runLibraryScan } from './api-client.ts';
-import { ensureDiscoveryConfigured, seedOfficialTraktPlugin } from './discovery-config.ts';
+import { ensureDiscoveryConfigured, seedOfficialSimklPlugin, seedOfficialTraktPlugin } from './discovery-config.ts';
 import { hasDocker, plantCanaries, plantedCanaries } from './fs-assert.ts';
 import { seedGrowthTimeline } from './seed-timeline.ts';
 
@@ -178,6 +178,11 @@ async function globalSetup(_config: FullConfig): Promise<void> {
   // our own device flow, so source resolution falls through to the official plugin exactly as intended.
   if (normalUser) {
     await seedOfficialTraktPlugin(admin, normalUser.userId, (m) => console.log(`[global-setup] ${m}`));
+  }
+
+  // --- 5e. the same for the official SIMKL plugin. SIMKL itself stays off until a spec enables it.
+  if (normalUser) {
+    await seedOfficialSimklPlugin(admin, normalUser.userId, (m) => console.log(`[global-setup] ${m}`));
   }
 
   // In CI we require the non-admin fixture so the authorization / user-facing tests can't silently skip (E2E_REQUIRE_NORMAL_USER=1).

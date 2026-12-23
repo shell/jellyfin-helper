@@ -584,6 +584,70 @@ test.describe('Discovery native tab - unlinked Trakt user', () => {
   });
 });
 
+/**
+ * Both services at once: the normal user is signed in to Trakt and SIMKL (global-setup seeds both official
+ * plugins). Opening Discovery is what starts the import of the SIMKL history, so this also covers the way from
+ * the first visit to the finished lists.
+ */
+test.describe('Discovery native tab - Trakt and SIMKL', () => {
+  test.skip(process.env.JFH_E2E_EXTERNAL_PLUGINS !== '1', 'official plugins not staged (JFH_E2E_EXTERNAL_PLUGINS!=1)');
+
+  test.beforeAll(async () => {
+    const auth = loadAuth();
+    const admin = await apiContext(auth);
+    try {
+      await ensureDiscoveryConfigured(admin, undefined, { simkl: true });
+      await expect
+        .poll(async () => (await admin.get(p('Discovery/My/Simkl?statusOnly=true'))).status(), { timeout: 15_000 })
+        .toBe(200);
+    } finally {
+      await admin.dispose();
+    }
+  });
+
+  test.afterAll(async () => {
+    const admin = await apiContext(loadAuth());
+    try {
+      await ensureDiscoveryConfigured(admin);
+    } finally {
+      await admin.dispose();
+    }
+  });
+
+  test('a user signed in to both sees all five tabs and the SIMKL lists', async ({ page }) => {
+    test.skip(!loadAuth().normalUser, 'no non-admin user provisioned');
+    test.setTimeout(150_000);
+    await openHome(page);
+    await openDiscovery(page);
+
+    const panel = page.locator('#jfh-tab-panel-discovery');
+    const tabs = panel.locator('.jfh-discovery-tab');
+    await expect(tabs).toHaveText(['For you', 'Trakt for you', 'Trakt trending', 'SIMKL for you', 'SIMKL trending'], { timeout: 20_000 });
+    for (const source of ['trakt', 'trending', 'simkl', 'simkl-trending', 'own']) {
+      const tab = panel.locator(`.jfh-discovery-tab[data-tab="${source}"]`);
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await expectDiscoveryRendered(page);
+    }
+
+    // mock-simkl suggests the planned title 96011 and the dropped title 96012; only the first may be shown.
+    const card = (tmdbId: number) => panel.locator(`.jfh-discovery-card[data-tmdb="${tmdbId}"]`);
+    await panel.locator('[data-tab="simkl"]').click();
+    await expect(card(96011)).toBeVisible({ timeout: 60_000 });
+    await expect(card(96012)).toHaveCount(0);
+    await panel.locator('[data-tab="simkl-trending"]').click();
+    await expect(card(96021)).toBeVisible({ timeout: 60_000 });
+  });
+
+  test('a user without a SIMKL login sees only SIMKL trending', async ({ page }) => {
+    const auth = loadAuth();
+    await openHomeAs(page, auth.token, auth.userId);
+    await openDiscovery(page);
+    await expect(page.locator('#jfh-tab-panel-discovery .jfh-discovery-tab'))
+      .toHaveText(['For you', 'Trakt trending', 'SIMKL trending'], { timeout: 20_000 });
+  });
+});
+
 
 test.describe('Discovery native tab - logged out', () => {
   test('no discovery entry point is rendered on the login page', async ({ page }) => {

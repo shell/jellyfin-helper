@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Download and stage the official Trakt plugin the e2e suite depends on into the
-# config volume, using the same "<Name>_<Version>" folder layout Jellyfin's loader
+# Download and stage the official Trakt and SIMKL plugins the e2e suite depends on
+# into the config volume, using the same "<Name>_<Version>" folder layout Jellyfin's loader
 # requires. The Discovery tab is built into the Helper and needs no external plugin.
 #
 # Always tracks the LATEST release (resolved via the GitHub API) and picks that
 # release's highest matching asset, so CI exercises the current plugin without any
 # pin to bump. Overridable for offline/debug runs:
 #   TRAKT_RELEASE, TRAKT_ASSET  (force a tag or asset name)
+#   SIMKL_RELEASE, SIMKL_ASSET  (the same for the SIMKL plugin)
 #   GITHUB_TOKEN                (lifts the API rate limit)
 set -euo pipefail
 
@@ -20,6 +21,7 @@ EXTERNAL_PLUGIN_JF_MAJOR="${EXTERNAL_PLUGIN_JF_MAJOR:-12}"
 # Optional pin (empty = track latest). Keep it UNSET in CI so coverage always
 # runs against the newest published plugin.
 TRAKT_RELEASE="${TRAKT_RELEASE:-}"
+SIMKL_RELEASE="${SIMKL_RELEASE:-}"
 
 # Single allowed curl protocol: every curl call below pins both the initial
 # request (--proto) and any -L redirect (--proto-redir) to this value so a
@@ -53,8 +55,8 @@ resolve_tag() {
 # Pick the asset to download for a given tag: a per-plugin override wins, then the
 # blanket EXTERNAL_PLUGIN_JF_ASSET fallback, else the highest-sorted asset matching
 # the plugin's asset glob (defaults to "Release-<major>.*.zip" for our own-schema
-# plugins; the official Trakt plugin passes "trakt_*.zip" since it uses a different
-# naming convention).
+# plugins; the official plugins pass "trakt_*.zip" and "simkl_*.zip" since they use a
+# different naming convention).
 resolve_asset() {
   local repo="$1" tag="$2" asset_override="${3:-}" asset_glob="${4:-}"
   if [[ -n "$asset_override" ]]; then
@@ -78,8 +80,8 @@ resolve_asset() {
 }
 
 # Exit codes: 0 = staged; non-zero = staging failed. The caller (run.sh) aborts on
-# any non-zero. The official Trakt plugin is a required prerequisite for the Trakt
-# layout spec, so an unresolvable latest asset is a real signal, not a reason to
+# any non-zero. The official plugins are required prerequisites for the Trakt and
+# SIMKL specs, so an unresolvable latest asset is a real signal, not a reason to
 # drop coverage.
 stage_one() {
   local name="$1" guid="$2" repo="$3" pin="$4" asset_override="${5:-}" asset_glob="${6:-}"
@@ -143,8 +145,18 @@ stage_one "Trakt" "4fe3201e-d6ae-4f2e-8917-e12bda571281" \
   "trakt_*.zip" \
   || { [[ $? -eq 2 ]] && any_absent=1 || exit 1; }
 
+# Official Jellyfin SIMKL plugin, read the same way: the Helper takes each user's
+# login from configurations/Jellyfin.Plugin.Simkl.xml, which the Playwright setup
+# seeds with a made-up token.
+stage_one "Simkl" "07caef58-a94b-4211-a62c-f9774e04ebdb" \
+  "jellyfin/jellyfin-plugin-simkl" \
+  "${SIMKL_RELEASE:-}" \
+  "${SIMKL_ASSET:-}" \
+  "simkl_*.zip" \
+  || { [[ $? -eq 2 ]] && any_absent=1 || exit 1; }
+
 if [[ "$any_absent" -eq 1 ]]; then
-  echo "[stage-external] could not resolve the plugin from its latest release - the caller aborts (the official Trakt plugin is required)" >&2
+  echo "[stage-external] could not resolve a plugin from its latest release - the caller aborts (the official Trakt and SIMKL plugins are required)" >&2
   exit 2
 fi
 exit 0

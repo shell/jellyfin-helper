@@ -177,15 +177,18 @@ recommendation playlists before account deletion; Discovery fixtures isolate pla
 `test/ui/tests/e2e-canary-fixture.test.ts` checks the actual E2E filesystem helpers:
 pre-cleanup planting snapshots must retain every recorded file and its exact content.
 
-#### Discovery tab coverage (official Trakt plugin only)
+#### Discovery tab coverage (official Trakt and SIMKL plugins)
 
 The Discovery home-page tab is built into the plugin, so the e2e suite needs no
 third-party tab or injection plugin. `scripts/stage-external-plugins.sh` downloads
-only the **official Jellyfin Trakt plugin** (latest release, resolved via the
-GitHub API) and stages its DLLs + a generated `meta.json` into the config volume,
-because the Helper's "source Trakt through the official plugin" mode reads that
-plugin's configuration file. `global-setup` enables the Discovery user-access
-toggle and seeds the official plugin's `Trakt.xml`, and the `ui-setup` Playwright
+only the **official Jellyfin Trakt and SIMKL plugins** (latest releases, resolved
+via the GitHub API) and stages their DLLs + a generated `meta.json` into the config
+volume, because the Helper reads each user's login from those plugins'
+configuration files. `global-setup` enables the Discovery user-access toggle and
+seeds `Trakt.xml` and `Jellyfin.Plugin.Simkl.xml`. The SIMKL plugin ignores tokens
+posted to its configuration endpoint, so its token is written into the file.
+SIMKL discovery stays off in the shared configuration; the specs that need it call
+`ensureDiscoveryConfigured` with `{ simkl: true }` and restore it. The `ui-setup` Playwright
 project (`tests/discovery._ui-setup.ts` → `setup/discovery-config.ts`) re-applies
 the toggle before the ui specs, because the `api` project runs first and overwrites
 it. The one-shot `ui-setup` is still not enough on its own: ui specs that run
@@ -213,11 +216,11 @@ Jellyfin's delayed tab completions; drawer coverage includes late Home-link attr
 and non-bubbling view events on an unchanged route.
 
 **No version pinning. Always latest, by design.** CI and the nightly run resolve
-the newest published release of the official Trakt plugin on every run. This is
-intentional: Jellyfin Helper must stay compatible with the latest plugin, and the
+the newest published releases of the official Trakt and SIMKL plugins on every run. This is
+intentional: Jellyfin Helper must stay compatible with the latest plugins, and the
 nightly is the tripwire. If an upstream update breaks the integration, that
-surfaces as a red `trakt-official-plugin` or `discovery-native-tab` spec so it can
-be fixed, rather than being masked by a frozen pin. Do not add `*_RELEASE` /
+surfaces as a red `trakt-official-plugin`, `simkl-official-plugin` or
+`discovery-native-tab` spec so it can be fixed, rather than being masked by a frozen pin. Do not add `*_RELEASE` /
 `*_ASSET` pins to the workflows. The only non-pinning knob is a token to lift the
 GitHub API rate limit:
 
@@ -227,7 +230,7 @@ GITHUB_TOKEN=... bash test/e2e/scripts/run.sh
 ```
 
 When a release asset cannot be resolved, `run.sh` aborts the run: the official
-Trakt plugin is a hard prerequisite for the Trakt layout specs. The
+Trakt and SIMKL plugins are hard prerequisites for the Trakt and SIMKL specs. The
 `JFH_E2E_EXTERNAL_PLUGINS` guard only makes those specs skip when Playwright runs
 directly without staging.
 
