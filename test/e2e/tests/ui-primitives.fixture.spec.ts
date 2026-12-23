@@ -42,11 +42,13 @@ function discoveryFixtureScript(script: string): string {
              _strings = strings;
              renderCards(container, { Recommendations: recommendations });
          },
-         renderTabs: function (container) {
+         renderTabs: function (container, withSimkl) {
              _tabPanel = container;
-             _traktEnabled = true;
-            _traktLinked = true;
-            _strings = { discoveryTabForYou: 'Für dich', discoveryTabTraktForYou: 'Trakt für dich', discoveryTabTraktTrending: 'Trakt Trending' };
+             SERVICES.trakt.state.enabled = true;
+             SERVICES.trakt.state.linked = true;
+             SERVICES.simkl.state.enabled = SERVICES.simkl.state.linked = withSimkl === true;
+            _strings = { discoveryTabForYou: 'Für dich', discoveryTabTraktForYou: 'Trakt für dich', discoveryTabTraktTrending: 'Trakt Trending',
+                discoveryTabSimklForYou: 'SIMKL für dich', discoveryTabSimklTrending: 'SIMKL Trending' };
             renderShell(container, false);
         }
     };`);
@@ -661,6 +663,53 @@ test.describe('touch controls', () => {
       });
     }
   }
+
+  test('all five Discovery tabs can be reached by touch and keyboard at 360px', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await discovery(page);
+    await page.evaluate(() => {
+      // A user signed in to both services; anything less removes the personal tabs again.
+      const answer = { Linked: true, State: 'ready', Revision: 1, Result: { Recommendations: [] }, Recommendations: [] };
+      (window as any).ApiClient.ajax = async () => structuredClone(answer);
+      (window as any).fixtureDiscovery.renderTabs(document.getElementById('cards'), true);
+    });
+    const names = ['Für dich', 'Trakt für dich', 'Trakt Trending', 'SIMKL für dich', 'SIMKL Trending'];
+    const tabs = page.getByRole('tab');
+    await expect(tabs).toHaveText(names);
+
+    // The five labels do not fit, so the bar itself has to scroll by swiping, and the page must not.
+    const bar = await page.getByRole('tablist').evaluate(element => ({
+      overflow: element.scrollWidth - element.clientWidth,
+      scrolling: getComputedStyle(element).overflowX,
+      pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }));
+    expect(bar.overflow).toBeGreaterThan(0);
+    expect(bar.scrolling).toBe('auto');
+    expect(bar.pageOverflow).toBeLessThanOrEqual(0);
+
+    const expectFullyVisible = async (index: number) => expect.poll(() => tabs.nth(index).evaluate(tab => {
+      const outer = tab.parentElement!.getBoundingClientRect();
+      const inner = tab.getBoundingClientRect();
+      return inner.left >= outer.left - 1 && inner.right <= outer.right + 1;
+    }), { message: names[index] }).toBe(true);
+
+    for (const index of names.keys()) {
+      await tabs.nth(index).tap();
+      await expect(tabs.nth(index)).toHaveAttribute('aria-selected', 'true');
+      await expectFullyVisible(index);
+    }
+
+    await tabs.first().tap();
+    await tabs.first().focus();
+    for (const index of names.keys()) {
+      if (index > 0) await page.keyboard.press('ArrowRight');
+      await expect(tabs.nth(index)).toBeFocused();
+      await expectFullyVisible(index);
+      await page.keyboard.press('Enter');
+      await expect(tabs.nth(index)).toHaveAttribute('aria-selected', 'true');
+    }
+  });
 
   test('editable fields prevent focus zoom and scale without enlarging other controls', async ({ page }) => {
     await page.setContent(`<style>body{font:16px system-ui}input,textarea,select,button{font-size:.85em}</style>

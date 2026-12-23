@@ -2,7 +2,7 @@
 
 What the end-to-end suite exercises, mapped to the test that covers it:
 endpoints, task modes, settings, backup, trends, trash, authorization, and
-every UI interaction. API and UI tests span 58 spec files. CI updates the README
+every UI interaction. API and UI tests span 59 spec files. CI updates the README
 test-count badge from Playwright discovery
 (authoritative count: `cd test/e2e && npx playwright test --list`).
 
@@ -37,6 +37,7 @@ Run `npm run test:fixtures` from `test/e2e/`. The separate
 and WebKit without Docker or a Jellyfin server. These fixtures load the shipped
 UI sources with a stubbed API; live server integration remains in the main suite.
 
+- All five Discovery tabs (own, Trakt, SIMKL) reached by touch and by keyboard at 360px width.
 - Dialog focus containment, Escape cancellation, and focus restoration.
 - Narrow and desktop layouts in light and dark themes.
 - Compact cold-start Discovery labels stay inside their cards and do not block recommendation toggles in all eight languages on mobile or desktop.
@@ -311,6 +312,20 @@ Trakt app). Only runs when the external plugins are staged (`JFH_E2E_EXTERNAL_PL
   every Trakt call failed 403 because the HTTP client sent no User-Agent.
 - **Status endpoint:** `GET Trakt/OfficialPluginStatus` (admin-only) reports `Present:true`.
 
+## 8. SIMKL via the official plugin → `simkl-official-plugin.api.spec.ts`
+Only runs when the external plugins are staged. The official SIMKL plugin (GUID `07caef58-…`) ignores tokens posted
+to its configuration, so global-setup posts the user and then writes the made-up token into
+`Jellyfin.Plugin.Simkl.xml`. `mock-simkl` stands in for the API and its CDN: a wrong token is a 401, a request
+without `client_id`, `app-name`, `app-version` or `User-Agent` a 400, and its `/calls` hook lists every request.
+- **Import:** `POST Discovery/My/Simkl/Sync` starts it and the state goes from `importing` to `ready`; the exact
+  calls are asserted, with the activities before the library.
+- **Call limit:** a second sync within 30 minutes makes no call, counted after another user's complete import.
+- **Changes only:** a later sync asks for the activities first and then only for what changed since.
+- **Watched titles:** they disappear from For you, both Trakt lists and both SIMKL lists while the other titles
+  stay, and are still hidden after another task run; a planned title stays. The public trending files are read without the token.
+- **SIMKL off:** its endpoints return 403, no SIMKL call is made and both Trakt lists still work.
+- **Status endpoint:** `GET Simkl/OfficialPluginStatus` (admin-only) reports `Present:true`.
+
 ## 9. UI: all 8 tabs → `tabs.ui.spec.ts`
 - Overview, Codecs, Health, Trends, Settings, Arr, Logs switch + activate, **no uncaught
   JS errors** (failed-resource-load status noise is filtered; real pageerror/console.error
@@ -364,6 +379,8 @@ the Discovery tab against Jellyfin's tab strip. `global-setup` only enables the 
 - **Access-disabled negative:** with `DiscoveryUserAccessEnabled=false` the bootstrap gets a 403 and
   registers **no tab button, header link or panel** at all. The describe brackets the toggle and
   restores access in `afterAll`.
+- Trakt and SIMKL together, in both layouts: a user signed in to both sees all five tabs and the SIMKL lists; a user
+  signed in to neither sees only the two trending tabs next to For you. Needs both official plugins.
 - The Trakt layout case (unlinked user) still requires the official Trakt plugin and skips loudly when
   it is not staged (`JFH_E2E_EXTERNAL_PLUGINS!=1`).
 
