@@ -6,7 +6,7 @@ reviews:
   poem: false
   review_status: true
   collapse_walkthrough: false
-  # Exclude generated files and documentation from review.
+  # Exclude generated files, translations and documentation from review.
   path_filters:
     - "!**/*.md"
     - "!**/PluginPages/configPage.html"
@@ -15,6 +15,7 @@ reviews:
     - "!**/node_modules/**"
     - "!docs/**"
     - "!manifest.json"
+    - "!**/i18n/*.json"
   auto_review:
     enabled: true
     drafts: false
